@@ -84,4 +84,98 @@ class $modify(PlayLayer) {
 
     void postUpdate(float p0) {
         PlayLayer::postUpdate(p0);
-        if (
+        if (this->m_isPracticeMode && !Mod::get()->getSettingValue<bool>("practice")) { return; }
+        if (!DEAFEN_ENABLED) return;
+        if (this->m_hasCompletedLevel) {
+            if (deafenedThisAttempt) {
+                ipc::deafen(false);
+                deafenedThisAttempt = false;
+                hasDied = false;
+            }
+            return;
+        }
+
+        if (getCurrentPercent() >= DEAFEN_PERCENTAGE && !deafenedThisAttempt) {
+            ipc::deafen(true);
+            deafenedThisAttempt = true;
+        }
+    }
+
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        deafenedThisAttempt = false;
+        hasDied = false;
+    }
+};
+
+class $modify(PlayerObject) {
+    void playerDestroyed(bool p0) {
+        auto playLayer = PlayLayer::get();
+        if (playLayer && playLayer->m_level && this == playLayer->m_player1 && !playLayer->m_level->isPlatformer()) {
+            if (deafenedThisAttempt && !hasDied) {
+                ipc::deafen(false);
+                hasDied = true;
+            }
+        }
+        PlayerObject::playerDestroyed(p0);
+    }
+};
+
+class $modify(MyPauseLayer, PauseLayer) {
+    void onQuit(cocos2d::CCObject* sender) {
+        PauseLayer::onQuit(sender);
+        if (deafenedThisAttempt) {
+            ipc::deafen(false);
+        }
+        deafenedThisAttempt = false;
+        hasDied = false;
+
+        bool defaultEnabled = Mod::get()->getSettingValue<bool>("default_enabled");
+        float defaultDeafenPercentage = Mod::get()->getSettingValue<float>("default_percentage");
+
+        if (!(DEAFEN_ENABLED == defaultEnabled && defaultDeafenPercentage == DEAFEN_PERCENTAGE)) {
+            auto json = matjson::Value();
+            json["e"] = DEAFEN_ENABLED;
+            json["p"] = DEAFEN_PERCENTAGE;
+
+            Mod::get()->setSavedValue(CURRENT_LEVEL, json);
+        }
+    }
+
+    void onAutoDeafenMenuClick(CCObject* target) {
+        if (!DISCORD_ACCESS_TOKEN.empty()) {
+            openModPopup();
+        } else {
+            gui::openSetupPopup();
+        }
+    }
+
+    void customSetup() {
+        PauseLayer::customSetup();
+
+        auto menu = this->getChildByID("right-button-menu");
+        if (!menu) {
+            menu = this->getChildByID("left-button-menu");
+        }
+        if (!menu) {
+            auto winSize = CCDirector::sharedDirector()->getWinSize();
+            menu = CCMenu::create();
+            menu->setID("lynxdeer.autodeafen/fallback-menu");
+            menu->setPosition({ winSize.width - 35.f, winSize.height - 65.f });
+            this->addChild(menu);
+        }
+
+        auto sprite = CCSprite::createWithSpriteFrameName("GJ_musicOffBtn_001.png");
+        if (!sprite) {
+            sprite = CCSprite::createWithSpriteFrameName("GJ_audioOffBtn_001.png");
+        }
+        if (!sprite) return;
+
+        auto btn = CCMenuItemSpriteExtra::create(
+            sprite, sprite, this, menu_selector(MyPauseLayer::onAutoDeafenMenuClick)
+        );
+        btn->setID("lynxdeer.autodeafen/pause-btn");
+        menu->addChild(btn);
+        menu->updateLayout();
+    }
+};
