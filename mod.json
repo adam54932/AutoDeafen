@@ -1,7 +1,7 @@
 {
-	"geode": "5.3.0",
+	"geode": "6.1.0",
 	"gd": {
-		"win": "2.2081"
+		"win": "2.2091"
 	},
 	"id": "lynxdeer.autodeafen",
 	"description": "Makes your loud friends shut up when it counts.",
